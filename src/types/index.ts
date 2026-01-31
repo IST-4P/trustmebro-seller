@@ -505,6 +505,7 @@ export interface CreateVideoDto {
   title: string;
   description?: string;
   file: File;
+  productId?: string;
 }
 
 // Review DTOs

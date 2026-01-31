@@ -1,19 +1,40 @@
-import { useState, useRef, ChangeEvent, useEffect } from 'react';
-import { X, Upload, Video, AlertCircle, CheckCircle } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle,
+  Package,
+  Upload,
+  Video,
+  X,
+} from "lucide-react";
+import { ChangeEvent, useEffect, useRef, useState } from "react";
+import { productApi } from "../services/api";
+import type { ProductListItem } from "../types";
 
 interface VideoUploadModalProps {
   isOpen: boolean;
   onClose: () => void;
   onUpload: (
-    data: { title: string; description?: string; file: File },
-    onProgress: (progress: number) => void
+    data: {
+      title: string;
+      description?: string;
+      file: File;
+      productId?: string;
+    },
+    onProgress: (progress: number) => void,
   ) => Promise<void>;
 }
 
-export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModalProps) {
-  const [title, setTitle] = useState('');
-  const [description, setDescription] = useState('');
+export function VideoUploadModal({
+  isOpen,
+  onClose,
+  onUpload,
+}: VideoUploadModalProps) {
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
   const [selectedFile, setSelectedFile] = useState<File | null>(null);
+  const [products, setProducts] = useState<ProductListItem[]>([]);
+  const [selectedProductId, setSelectedProductId] = useState<string>("");
+  const [isLoadingProducts, setIsLoadingProducts] = useState(false);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
   const [uploadProgress, setUploadProgress] = useState(0);
   const [isUploading, setIsUploading] = useState(false);
@@ -22,37 +43,55 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
   const [isDragging, setIsDragging] = useState(false);
   const fileInputRef = useRef<HTMLInputElement>(null);
 
+  useEffect(() => {
+    if (isOpen) {
+      loadProducts();
+    }
+  }, [isOpen]);
+
+  const loadProducts = async () => {
+    try {
+      setIsLoadingProducts(true);
+      const response = await productApi.getAll({ page: 1, limit: 100 });
+      setProducts(response.data.products || []);
+    } catch (error) {
+      console.error("Failed to load products:", error);
+    } finally {
+      setIsLoadingProducts(false);
+    }
+  };
+
   // Handle ESC key to close modal
   useEffect(() => {
     const handleEscape = (e: KeyboardEvent) => {
-      if (e.key === 'Escape' && !isUploading) {
+      if (e.key === "Escape" && !isUploading) {
         handleClose();
       }
     };
 
     if (isOpen) {
-      document.addEventListener('keydown', handleEscape);
+      document.addEventListener("keydown", handleEscape);
       // Prevent body scroll when modal is open
-      document.body.style.overflow = 'hidden';
+      document.body.style.overflow = "hidden";
     }
 
     return () => {
-      document.removeEventListener('keydown', handleEscape);
-      document.body.style.overflow = 'unset';
+      document.removeEventListener("keydown", handleEscape);
+      document.body.style.overflow = "unset";
     };
   }, [isOpen, isUploading]);
 
   const validateAndSetFile = (file: File) => {
     // Validate file type
-    if (!file.type.startsWith('video/')) {
-      setError('Please select a valid video file');
+    if (!file.type.startsWith("video/")) {
+      setError("Please select a valid video file");
       return false;
     }
 
     // Validate file size (max 500MB)
     const maxSize = 500 * 1024 * 1024;
     if (file.size > maxSize) {
-      setError('File size must be less than 500MB');
+      setError("File size must be less than 500MB");
       return false;
     }
 
@@ -98,12 +137,12 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
     e.preventDefault();
 
     if (!selectedFile) {
-      setError('Please select a video file');
+      setError("Please select a video file");
       return;
     }
 
     if (!title.trim()) {
-      setError('Please enter a title');
+      setError("Please enter a title");
       return;
     }
 
@@ -117,21 +156,22 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
           title: title.trim(),
           description: description.trim() || undefined,
           file: selectedFile,
+          productId: selectedProductId || undefined,
         },
         (progress) => {
           setUploadProgress(progress);
-        }
+        },
       );
 
       setUploadSuccess(true);
       setUploadProgress(100);
-      
+
       // Reset form and close after success
       setTimeout(() => {
         handleClose();
       }, 1500);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Upload failed');
+      setError(err instanceof Error ? err.message : "Upload failed");
       setIsUploading(false);
     }
   };
@@ -143,8 +183,9 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
     }
 
     // Reset all state
-    setTitle('');
-    setDescription('');
+    setTitle("");
+    setDescription("");
+    setSelectedProductId(""); // Reset selected product
     setSelectedFile(null);
     setPreviewUrl(null);
     setUploadProgress(0);
@@ -156,11 +197,11 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
   };
 
   const formatFileSize = (bytes: number) => {
-    if (bytes === 0) return '0 Bytes';
+    if (bytes === 0) return "0 Bytes";
     const k = 1024;
-    const sizes = ['Bytes', 'KB', 'MB', 'GB'];
+    const sizes = ["Bytes", "KB", "MB", "GB"];
     const i = Math.floor(Math.log(bytes) / Math.log(k));
-    return Math.round(bytes / Math.pow(k, i) * 100) / 100 + ' ' + sizes[i];
+    return Math.round((bytes / Math.pow(k, i)) * 100) / 100 + " " + sizes[i];
   };
 
   if (!isOpen) return null;
@@ -194,7 +235,7 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
               Video File *
             </label>
-            
+
             {!selectedFile ? (
               <div
                 onClick={() => fileInputRef.current?.click()}
@@ -203,13 +244,17 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
                 onDrop={handleDrop}
                 className={`border-2 border-dashed rounded-lg p-8 text-center cursor-pointer transition-colors ${
                   isDragging
-                    ? 'border-blue-500 bg-blue-50 dark:bg-blue-950/20'
-                    : 'border-gray-300 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500'
+                    ? "border-blue-500 bg-blue-50 dark:bg-blue-950/20"
+                    : "border-gray-300 dark:border-gray-700 hover:border-blue-500 dark:hover:border-blue-500"
                 }`}
               >
-                <Video className={`w-12 h-12 mx-auto mb-4 ${isDragging ? 'text-blue-500' : 'text-gray-400'}`} />
+                <Video
+                  className={`w-12 h-12 mx-auto mb-4 ${isDragging ? "text-blue-500" : "text-gray-400"}`}
+                />
                 <p className="text-gray-900 dark:text-white font-medium mb-1">
-                  {isDragging ? 'Drop video here' : 'Click to upload or drag and drop'}
+                  {isDragging
+                    ? "Drop video here"
+                    : "Click to upload or drag and drop"}
                 </p>
                 <p className="text-sm text-gray-600 dark:text-gray-400">
                   MP4, WebM, or Ogg (max 500MB)
@@ -266,6 +311,44 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
             )}
           </div>
 
+          {/* Product Selection */}
+          <div>
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Related Product (Optional)
+            </label>
+            <div className="relative">
+              <Package className="absolute left-3 top-1/2 -translate-y-1/2 w-5 h-5 text-gray-400" />
+              <select
+                value={selectedProductId}
+                onChange={(e) => setSelectedProductId(e.target.value)}
+                disabled={isUploading || isLoadingProducts}
+                className="w-full pl-10 pr-4 py-2.5 bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg focus:outline-none focus:ring-2 focus:ring-blue-500 disabled:opacity-50 appearance-none"
+              >
+                <option value="">Select a product...</option>
+                {products.map((product) => (
+                  <option key={product.id} value={product.id}>
+                    {product.name}
+                  </option>
+                ))}
+              </select>
+              <div className="absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none">
+                <svg
+                  className="w-4 h-4 text-gray-400"
+                  fill="none"
+                  stroke="currentColor"
+                  viewBox="0 0 24 24"
+                >
+                  <path
+                    strokeLinecap="round"
+                    strokeLinejoin="round"
+                    strokeWidth="2"
+                    d="M19 9l-7 7-7-7"
+                  />
+                </svg>
+              </div>
+            </div>
+          </div>
+
           {/* Title Input */}
           <div>
             <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
@@ -309,7 +392,7 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
             <div className="space-y-2">
               <div className="flex items-center justify-between text-sm">
                 <span className="text-gray-600 dark:text-gray-400">
-                  {uploadSuccess ? 'Upload complete!' : 'Uploading...'}
+                  {uploadSuccess ? "Upload complete!" : "Uploading..."}
                 </span>
                 <span className="font-medium text-gray-900 dark:text-white">
                   {Math.round(uploadProgress)}%
@@ -318,7 +401,7 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
               <div className="h-2 bg-gray-200 dark:bg-gray-700 rounded-full overflow-hidden">
                 <div
                   className={`h-full transition-all duration-300 ${
-                    uploadSuccess ? 'bg-green-500' : 'bg-blue-600'
+                    uploadSuccess ? "bg-green-500" : "bg-blue-600"
                   }`}
                   style={{ width: `${uploadProgress}%` }}
                 />
@@ -360,7 +443,7 @@ export function VideoUploadModal({ isOpen, onClose, onUpload }: VideoUploadModal
               className="flex-1 px-4 py-2.5 bg-blue-600 hover:bg-blue-700 text-white rounded-lg disabled:opacity-50 disabled:cursor-not-allowed transition-colors flex items-center justify-center gap-2"
             >
               <Upload className="w-4 h-4" />
-              {isUploading ? 'Uploading...' : 'Upload Video'}
+              {isUploading ? "Uploading..." : "Upload Video"}
             </button>
           </div>
         </form>

@@ -1,10 +1,10 @@
+import { Clock, Filter, Play, Search, Trash2, Upload, X } from "lucide-react";
 import { useEffect, useState } from "react";
-import { Search, Filter, Play, Clock, X, Upload, Trash2 } from "lucide-react";
-import { videoApi } from "../services/api";
-import type { VideoItem, VideoStatus, VideoQueryParams } from "../types";
-import { VideoUploadModal } from "../components/VideoUploadModal";
 import { toast } from "sonner";
+import { VideoUploadModal } from "../components/VideoUploadModal";
 import { useLanguage } from "../contexts/LanguageContext";
+import { videoApi } from "../services/api";
+import type { VideoItem, VideoQueryParams, VideoStatus } from "../types";
 
 export function Videos() {
   const { t } = useLanguage();
@@ -58,7 +58,12 @@ export function Videos() {
   };
 
   const handleUpload = async (
-    data: { title: string; description?: string; file: File },
+    data: {
+      title: string;
+      description?: string;
+      file: File;
+      productId?: string;
+    },
     onProgress: (progress: number) => void,
   ) => {
     try {

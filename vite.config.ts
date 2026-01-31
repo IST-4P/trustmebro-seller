@@ -1,7 +1,6 @@
-import { defineConfig } from "vite";
 import react from "@vitejs/plugin-react-swc";
 import path from "path";
-import fs from "node:fs";
+import { defineConfig } from "vite";
 
 export default defineConfig({
   plugins: [react()],
@@ -57,7 +56,10 @@ export default defineConfig({
   server: {
     port: 3000,
     open: true,
-    allowedHosts: ["korbin-malacological-densely.ngrok-free.dev"],
+    allowedHosts: [
+      "korbin-malacological-densely.ngrok-free.dev",
+      "generally-together-goldfish.ngrok-free.app",
+    ],
     hmr: {
       // Use the ngrok domain for HMR when running through ngrok
       host: process.env.VITE_HMR_HOST || "localhost",
